@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .[dev,bench]
+
+      - name: Lint (ruff check)
+        run: ruff check .
+
+      - name: Format check (ruff format)
+        run: ruff format --check .
+
+      - name: Type check (mypy)
+        run: mypy peaked_circuit_sim
+
+      - name: Run tests
+        run: pytest -rs -p no:cacheprovider --junitxml=report.xml
+
+      - name: Fail on skipped tests
+        if: always()
+        run: |
+          python - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          tree = ET.parse("report.xml")
+          root = tree.getroot()
+
+          skipped = 0
+          failures = 0
+          errors = 0
+          # The junit report root may be <testsuites> or a single <testsuite>.
+          suites = root.findall("testsuite") or [root]
+          for suite in suites:
+              skipped += int(suite.get("skipped", 0))
+              failures += int(suite.get("failures", 0))
+              errors += int(suite.get("errors", 0))
+
+          print(f"failures={failures} errors={errors} skipped={skipped}")
+          if skipped > 0:
+              print(f"ERROR: {skipped} skipped test(s); skips are not allowed.")
+              sys.exit(1)
+          if failures > 0 or errors > 0:
+              print("ERROR: test failures or errors present.")
+              sys.exit(1)
+          PY

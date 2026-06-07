@@ -220,3 +220,15 @@ __marimo__/
 # Others
 *.csv
 .DS_Store
+
+# Generated benchmark / solver outputs (never committed)
+bench_results/
+bench_results_unswap/
+results_unswap/
+/results/
+*_summary.json
+slurm-*.out
+
+# ...but DO keep the committed QMill answer CSVs (overrides the global *.csv ignore above)
+!data/answers/
+!data/answers/*.csv

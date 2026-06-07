@@ -1,16 +1,82 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "peaked-circuit-simulation"
 version = "0.1.0"
-description = "Classical simulation of peaked quantum circuits"
-license = {text = "Apache-2.0"}
+description = "Classical simulation of peaked quantum circuits: MPO unswapping, TNO contraction, MPS distillation, and a compression benchmark."
+readme = "README.md"
+license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
+authors = [
+    { name = "David Kremer" },
+    { name = "Nicolas Dupuis" },
+]
+keywords = ["quantum-computing", "tensor-networks", "quantum-simulation", "qiskit", "quimb", "peaked-circuits"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Physics",
+]
 dependencies = [
-    "qiskit",
     "numpy",
+    "qiskit>=1.0",
     "quimb",
     "qiskit-quimb",
+    "autoray",
+    "cotengra",
     "torch",
-    "pandas",
-    "matplotlib",
-    "jupyter",
 ]
+
+[project.optional-dependencies]
+# Gate-level benchmark extras (ZX-calculus reduction + equivalence checking).
+bench = ["pyzx", "mqt-qcec"]
+# Running and rendering the example notebooks.
+notebooks = ["jupyter", "matplotlib", "pandas"]
+# Tooling for development: tests, lint, type-check, hooks.
+dev = ["pytest", "pytest-cov", "ruff", "mypy", "pre-commit"]
+
+[project.scripts]
+peaked-sim = "peaked_circuit_sim.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["peaked_circuit_sim"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+# Notebooks are published demonstration artifacts, not linted/formatted source.
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+# E501 (line length) is noisy on the published core's long log/format strings; the formatter
+# handles wrapping where it matters.
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# The published research core uses short ambient names (l, ii, st) and a few intentional
+# patterns; do not churn it for ambiguous-name / loop-var lints.
+"peaked_circuit_sim/core/*" = ["E741", "B007", "B905", "E731"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = false
+
+# The core is published numeric research code over largely-untyped quimb/torch tensor types;
+# type-check the new harness/CLI strictly but keep the core lenient.
+[[tool.mypy.overrides]]
+module = "peaked_circuit_sim.core.*"
+disallow_untyped_defs = false
+check_untyped_defs = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
